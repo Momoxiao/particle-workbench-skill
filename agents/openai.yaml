@@ -1,0 +1,7 @@
+interface:
+  display_name: "Particle Workbench"
+  short_description: "Reuse and optimize a GLB particle workbench"
+  brand_color: "#CF9E62"
+  default_prompt: "Use $particle-workbench to add or optimize a reusable GLB particle calibration workbench in this project."
+policy:
+  allow_implicit_invocation: true
