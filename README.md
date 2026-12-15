@@ -1,8 +1,10 @@
 # Particle Workbench Skill
 
-A reusable Codex skill and reference implementation for building interactive Three.js particle workbenches from GLB assets.
+A reusable **Codex skill for AI coding agents** and reference implementation for interactive **Three.js / WebGL particle workbenches** built from **GLB / glTF 3D models**.
 
-It covers deterministic surface sampling, PBR/particle/overlay modes, GPU dissolve transitions, timeline scrubbing, one-click visual demos, adjustable glow and color palettes, URL presets, responsive controls, and lifecycle-safe cleanup.
+It covers deterministic 3D surface sampling, PBR/particle/overlay rendering, GPU model-to-particle dissolve transitions, timeline scrubbing, one-click demos, adjustable glow and color palettes, URL presets, responsive Next.js controls, and lifecycle-safe Three.js cleanup.
+
+Use it to build or reuse an interactive GLB particle system, 3D model transition, or particle visualization tool in a Next.js and TypeScript project.
 
 ## 演示预览
 
