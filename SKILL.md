@@ -30,10 +30,10 @@ Use this skill when a project needs a real calibration surface for 3D garments o
 - Add a small set of one-click demo presets that change the relevant controls together (for example particle specimen, vortex handoff, ghost overlay, and slow light-background dissolve). Each preset should explain its visual intent and remain usable on mobile.
 - User control changes must take precedence over matching URL presets; clear the specific URL override when the user edits that setting so controls never appear locked.
 - Deterministic sampling: keep a fixed seed so a model does not reshuffle between renders.
-- Transition controls: particle count, point size, opacity, swirl, radius, duration, auto-rotation, auto-loop, and dark/light background.
+- Transition controls: particle count, point size, opacity, glow strength, fabric/amber/ice/rose palettes, swirl, radius, duration, auto-rotation, auto-loop, and dark/light background. Apply palette and glow uniforms to both idle particles and morph particles.
 - Timeline scrubbing must bind the transition without starting an animation loop and must support resume.
 - Preload and prepare the next model after the current one is ready. Warm the morph shader and particle buffers before the first visible transition.
-- Shareable URL presets should support at least `mode`, `count`, and `bg`; invalid values must be ignored.
+- Shareable URL presets should support `mode`, `count`, `bg`, `glow`, and `palette`; invalid values must be ignored.
 - The route is an internal calibration tool: set `robots` to `noindex, nofollow` and keep it out of public navigation.
 - On mobile, use a bottom-sheet parameter panel that does not permanently reduce the 3D viewport.
 - Expose a small debug snapshot only in development or test builds; remove it during teardown.

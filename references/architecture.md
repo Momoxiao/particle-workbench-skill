@@ -13,7 +13,7 @@ chapter adapter
 
 React controls ── settingsRef ── scene controller ── uniforms / drawRange / visibility
                     │
-                    ├─ URL overrides (mode, count, bg)
+                    ├─ URL overrides (mode, count, bg, glow, palette)
                     └─ UI state (status, progress, chapter, panel)
 ```
 

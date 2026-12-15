@@ -30,6 +30,9 @@ uniform float uRadius;
 uniform float uSize;
 uniform float uOpacity;
 uniform float uLightBg;
+uniform float uGlow;
+uniform vec3 uPaletteColor;
+uniform float uPaletteMix;
 varying vec3 vColor;
 varying float vAlpha;
 varying float vFlare;
@@ -67,7 +70,8 @@ void main() {
   gl_PointSize = uSize * (18.0 + 9.0 * away) / -mv.z * (0.75 + aStar.z * 0.58 + spark * 4.0);
   vec3 cloth = mix(color, aTargetColor, smoothstep(0.45, 0.90, age));
   float depthLight = mix(1.0, mix(0.28, 1.15, nearSide), away);
-  vColor = cloth * depthLight * mix(1.34, 0.82, uLightBg) + spark * vec3(1.35, 0.82, 0.29);
+  vec3 paletteCloth = mix(cloth, uPaletteColor, uPaletteMix);
+  vColor = paletteCloth * depthLight * mix(1.34, 0.82, uLightBg) + spark * mix(vec3(1.35, 0.82, 0.29), uPaletteColor, uPaletteMix);
   vAlpha = (uProgress >= birth && uProgress < arrival ? 1.0 : 0.0) * uOpacity * (0.96 - 0.18 * away);
 
 }
@@ -77,12 +81,13 @@ const FRAGMENT = /* glsl */ `
 varying vec3 vColor;
 varying float vAlpha;
 varying float vFlare;
+uniform float uGlow;
 void main() {
   vec2 xy = abs(gl_PointCoord * 2.0 - 1.0);
   float r2 = dot(xy, xy);
   float glow = exp(-4.5 * r2) * (1.0 - smoothstep(0.72, 1.0, r2));
   float rays = exp(-26.0 * min(xy.x, xy.y)) * max(0.0, 1.0 - max(xy.x, xy.y));
-  float alpha = vAlpha * max(glow, vFlare * rays);
+  float alpha = vAlpha * max(glow * (0.55 + uGlow * 0.7), vFlare * rays * (0.7 + uGlow));
   if (alpha < 0.008) discard;
   gl_FragColor = vec4(vColor, alpha);
   #include <tonemapping_fragment>
@@ -161,6 +166,9 @@ export class MorphParticles {
         uSize: { value: 1 },
         uLightBg: { value: 0 },
         uOpacity: { value: 1 },
+        uGlow: { value: 0.35 },
+        uPaletteColor: { value: new THREE.Color("#ffffff") },
+        uPaletteMix: { value: 0 },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -341,11 +349,13 @@ export class MorphParticles {
     return true;
   }
 
-  configure(o: { swirl: number; radius: number; opacity: number; light: boolean; duration: number; size: number; count: number }) {
+  configure(o: { swirl: number; radius: number; opacity: number; light: boolean; duration: number; size: number; count: number; glow?: number; palette?: string }) {
     const u = this.material.uniforms;
     u.uSwirl.value = o.swirl;
     u.uRadius.value = o.radius;
     u.uOpacity.value = o.opacity;
+    if (o.glow !== undefined) u.uGlow.value = o.glow;
+    if (o.palette !== undefined) { u.uPaletteColor.value.set(o.palette); u.uPaletteMix.value = o.palette === "#ffffff" ? 0 : 0.82; }
     u.uLightBg.value = o.light ? 1 : 0;
     if (o.size !== undefined) u.uSize.value = o.size;
     if (o.duration !== undefined) this.duration = o.duration;

@@ -1,6 +1,6 @@
 {
   "name": "particle-workbench",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Reusable Codex skill and Next.js reference implementation for GLB particle workbenches.",
   "skill": "SKILL.md",
   "license": "MIT"

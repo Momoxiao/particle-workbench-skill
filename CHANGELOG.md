@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- Adjustable particle glow and four color palettes, shared by particle and dissolve modes and available as URL presets.
+- Updated demo presets with distinct glow and color combinations.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

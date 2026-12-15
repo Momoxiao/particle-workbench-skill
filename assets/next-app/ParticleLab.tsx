@@ -9,12 +9,15 @@ import { MorphParticles } from "@/lib/three/morph-particles";
 import { sampleObject3D, type SampledParticles } from "@/lib/three/particle-sampler";
 
 export type ParticleLabMode = "pbr" | "particles" | "dissolve" | "overlay";
+export type ParticlePalette = "fabric" | "amber" | "ice" | "rose";
 
 export type ParticleLabSettings = {
   mode: ParticleLabMode;
   count: number;
   size: number;
   opacity: number;
+  glow: number;
+  palette: ParticlePalette;
   swirl: number;
   radius: number;
   duration: number;
@@ -35,6 +38,8 @@ const DEFAULTS: ParticleLabSettings = {
   count: 30000,
   size: 1,
   opacity: 1,
+  glow: 0.35,
+  palette: "fabric",
   swirl: 3.2,
   radius: 1.45,
   duration: 3000,
@@ -43,6 +48,7 @@ const DEFAULTS: ParticleLabSettings = {
   background: "dark",
 };
 
+const PALETTE_COLOR: Record<ParticlePalette, string> = { fabric: "#ffffff", amber: "#ffb347", ice: "#72d9ff", rose: "#ff7396" };
 const MODEL_HEIGHT = 2.3;
 const MAX_COUNT = 30000;
 const MIN_COUNT = 2000;
@@ -62,25 +68,25 @@ const DEMO_PRESETS: Array<{
     id: "silhouette",
     title: "粒子标本",
     detail: "看表面采样与纹理色",
-    settings: { ...DEFAULTS, mode: "particles", count: 30000, size: 0.9, opacity: 1, autoRotate: true, autoLoop: false, background: "dark" },
+    settings: { ...DEFAULTS, mode: "particles", count: 30000, size: 0.9, opacity: 1, glow: 1.35, palette: "amber", autoRotate: true, autoLoop: false, background: "dark" },
   },
   {
     id: "vortex",
     title: "旋涡交接",
     detail: "加大旋转幅度，连续换章",
-    settings: { ...DEFAULTS, mode: "dissolve", count: 30000, size: 1, opacity: 1, swirl: 5.6, radius: 1.8, duration: 3200, autoRotate: false, autoLoop: true, background: "dark" },
+    settings: { ...DEFAULTS, mode: "dissolve", count: 30000, size: 1, opacity: 1, glow: 1.8, palette: "ice", swirl: 5.6, radius: 1.8, duration: 3200, autoRotate: false, autoLoop: true, background: "dark" },
   },
   {
     id: "ghost",
     title: "重影叠层",
     detail: "同时查看网格与粒子轮廓",
-    settings: { ...DEFAULTS, mode: "overlay", count: 24000, size: 0.8, opacity: 0.68, autoRotate: true, autoLoop: false, background: "dark" },
+    settings: { ...DEFAULTS, mode: "overlay", count: 24000, size: 0.8, opacity: 0.68, glow: 0.9, palette: "rose", autoRotate: true, autoLoop: false, background: "dark" },
   },
   {
     id: "slow",
     title: "浅底慢溶",
     detail: "浅色背景，放慢观察轨迹",
-    settings: { ...DEFAULTS, mode: "dissolve", count: 30000, size: 1.15, opacity: 0.9, swirl: 1.1, radius: 1, duration: 4000, autoRotate: false, autoLoop: true, background: "light" },
+    settings: { ...DEFAULTS, mode: "dissolve", count: 30000, size: 1.15, opacity: 0.9, glow: 0.55, palette: "amber", swirl: 1.1, radius: 1, duration: 4000, autoRotate: false, autoLoop: true, background: "light" },
   },
 ];
 
@@ -99,6 +105,10 @@ function readUrlOverrides(): Partial<ParticleLabSettings> {
   if (Number.isFinite(count) && count >= MIN_COUNT) out.count = Math.min(MAX_COUNT, Math.round(count / 1000) * 1000);
   const bg = q.get("bg");
   if (bg === "dark" || bg === "light") out.background = bg;
+  const glow = Number(q.get("glow"));
+  if (Number.isFinite(glow) && glow >= 0 && glow <= 2) out.glow = glow;
+  const palette = q.get("palette");
+  if (palette === "fabric" || palette === "amber" || palette === "ice" || palette === "rose") out.palette = palette;
   urlOverridesCache = { search, value: out };
   return out;
 }
@@ -143,6 +153,9 @@ attribute float aSize;
 uniform float uSize;
 uniform vec3 uLightDir;
 uniform float uOverlay;
+uniform vec3 uPaletteColor;
+uniform float uPaletteMix;
+uniform float uGlow;
 varying vec3 vColor;
 varying float vAlpha;
 
@@ -159,7 +172,7 @@ const vec3 GROUND_COL = vec3(0.125, 0.102, 0.082); // #201a15
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = aSize * uSize * (26.0 / -mv.z);
+  gl_PointSize = aSize * uSize * (26.0 / -mv.z) * (1.0 + uGlow * 0.22);
   // 法线转到世界空间（模型会绕 y 自转，法线必须跟着转，否则光照不随旋转变化）
   vec3 n = normalize(mat3(modelMatrix) * aNormal);
   float diffK = max(dot(n, normalize(KEY_DIR)), 0.0);
@@ -176,8 +189,9 @@ void main() {
   // 边缘轮廓光：法线垂直视线时更亮，让粒子云有"边"
   vec3 viewDir = normalize(-mv.xyz);
   float rim = pow(1.0 - max(dot(normalize(normalMatrix * aNormal), vec3(0.0, 0.0, 1.0)), 0.0), 2.0);
-  vec3 lit = aColor * light + rim * 0.25;
-  vColor = uOverlay > 0.5 ? vec3(1.0, 0.25, 0.2) * (0.6 + rim) : lit;
+  vec3 paletteBase = mix(aColor, uPaletteColor, uPaletteMix);
+  vec3 lit = paletteBase * light + rim * 0.25;
+  vColor = uOverlay > 0.5 ? mix(vec3(1.0, 0.25, 0.2), uPaletteColor, uPaletteMix) * (0.6 + rim) : lit;
   vAlpha = 0.92;
 }
 `;
@@ -187,15 +201,18 @@ varying vec3 vColor;
 varying float vAlpha;
 uniform float uOpacity;
 uniform vec3 uTint;
+uniform float uGlow;
 void main() {
   vec2 uv = gl_PointCoord - 0.5;
   float r = length(uv) * 2.0;
   // 亮核（固定 ~3px）+ 柔边 halo，比单一 smoothstep 更有"点"的质感
   float core = 1.0 - smoothstep(0.25, 0.55, r);
   float halo = (1.0 - smoothstep(0.5, 1.0, r)) * 0.35;
-  float a = (core + halo) * vAlpha * uOpacity;
+  float glowEnergy = halo * uGlow * 1.8;
+  float a = (core + halo + glowEnergy) * vAlpha * uOpacity;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(vColor * uTint, a);
+  vec3 color = vColor * uTint + vColor * glowEnergy * 1.35;
+  gl_FragColor = vec4(color, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -335,6 +352,9 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
       uniforms: {
         uSize: { value: 1 }, uOpacity: { value: 1 }, uOverlay: { value: 0 },
         uTint: { value: new THREE.Color(1, 1, 1) },
+        uGlow: { value: 0.35 },
+        uPaletteColor: { value: new THREE.Color(PALETTE_COLOR.fabric) },
+        uPaletteMix: { value: 0 },
       },
       vertexShader: PARTICLE_VERT, fragmentShader: PARTICLE_FRAG,
     });
@@ -544,9 +564,12 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
     function setScrubPIfNeeded(p: number) { if (Math.abs(p - lastScrub) > 0.005) { lastScrub = p; setScrubP(p); } }
 
     function applySettings(s: ParticleLabSettings) {
-      morph.configure({ swirl: s.swirl, radius: s.radius, duration: s.duration, size: s.size, count: s.count, opacity: s.opacity, light: s.background === "light" });
+      morph.configure({ swirl: s.swirl, radius: s.radius, duration: s.duration, size: s.size, count: s.count, opacity: s.opacity, glow: s.glow, palette: PALETTE_COLOR[s.palette], light: s.background === "light" });
       pMat.uniforms.uSize.value = s.size;
       pMat.uniforms.uOpacity.value = s.opacity;
+      pMat.uniforms.uGlow.value = s.glow;
+      pMat.uniforms.uPaletteColor.value.set(PALETTE_COLOR[s.palette]);
+      pMat.uniforms.uPaletteMix.value = s.palette === "fabric" ? 0 : 0.82;
       const cur = models.get(currentRef.index);
       const showPbr = s.mode !== "particles";
       if (cur && !morph.active && !timePinned) cur.visible = showPbr;
@@ -674,13 +697,13 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
   }, []);
 
   const update = useCallback(<K extends keyof ParticleLabSettings>(k: K, v: ParticleLabSettings[K]) => {
-    const queryKey = k === "mode" ? "mode" : k === "count" ? "count" : k === "background" ? "bg" : null;
+    const queryKey = k === "mode" ? "mode" : k === "count" ? "count" : k === "background" ? "bg" : k === "glow" ? "glow" : k === "palette" ? "palette" : null;
     if (queryKey) clearUrlOverrides([queryKey]);
     setActivePreset(null);
     setSettings((p) => ({ ...p, [k]: v }));
   }, []);
   const applyPreset = useCallback((preset: (typeof DEMO_PRESETS)[number]) => {
-    clearUrlOverrides(["mode", "count", "bg"]);
+    clearUrlOverrides(["mode", "count", "bg", "glow", "palette"]);
     setSettings((current) => ({ ...current, ...preset.settings }));
     setActivePreset(preset.id);
     setScrubP(0);
@@ -767,6 +790,13 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
             <Slider label="粒子数" value={effectiveSettings.count} min={MIN_COUNT} max={MAX_COUNT} step={1000} onChange={(v) => update("count", v)} />
             <Slider label="点尺寸" value={effectiveSettings.size} min={0.3} max={3} step={0.1} onChange={(v) => update("size", v)} />
             <Slider label="透明度" value={effectiveSettings.opacity} min={0.2} max={1} step={0.05} onChange={(v) => update("opacity", v)} />
+            <Slider label="发光强度" value={effectiveSettings.glow} min={0} max={2} step={0.1} onChange={(v) => update("glow", v)} />
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 10, color: muted, marginRight: 2 }}>色彩</span>
+              {([ ["fabric", "原色", "#d7c6a2"], ["amber", "琥珀", "#ffb347"], ["ice", "冰蓝", "#72d9ff"], ["rose", "玫瑰", "#ff7396"] ] as const).map(([palette, title, swatch]) => (
+                <button key={palette} aria-label={`色彩：${title}`} title={title} onClick={() => update("palette", palette)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${effectiveSettings.palette === palette ? accent : line}`, background: swatch, cursor: "pointer" }} />
+              ))}
+            </div>
           </Group>
           <Group title="换装轨迹" muted={muted} line={line}>
             <Slider label="时长 (ms)" value={effectiveSettings.duration} min={600} max={4000} step={100} onChange={(v) => update("duration", v)} />
@@ -790,7 +820,7 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
           </Section>
           <div style={{ borderTop: `1px solid ${line}`, paddingTop: 14, color: muted, lineHeight: 1.6, fontSize: 11 }}>
             <div>· 「形变换章」点 ▶ 触发，或勾选自动循环</div>
-            <div>· URL 参数：<code>?mode=particles&amp;count=20000&amp;bg=light</code></div>
+            <div>· URL 参数：<code>?mode=particles&amp;count=20000&amp;glow=1.2&amp;palette=ice</code></div>
           </div>
         </>
       ) : null}

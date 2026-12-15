@@ -2,7 +2,13 @@
 
 A reusable Codex skill and reference implementation for building interactive Three.js particle workbenches from GLB assets.
 
-It covers deterministic surface sampling, PBR/particle/overlay modes, GPU dissolve transitions, timeline scrubbing, one-click visual demos, URL presets, responsive controls, and lifecycle-safe cleanup.
+It covers deterministic surface sampling, PBR/particle/overlay modes, GPU dissolve transitions, timeline scrubbing, one-click visual demos, adjustable glow and color palettes, URL presets, responsive controls, and lifecycle-safe cleanup.
+
+## 演示预览
+
+下面的循环动图展示了粒子标本、旋涡交接、重影叠层和浅底慢溶四种预设：
+
+![粒子工作台四种演示效果](assets/demo.gif)
 
 ## Install as a Codex skill
 
@@ -32,7 +38,7 @@ Then invoke it explicitly with `$particle-workbench`, or let the harness discove
 
 ## Current release
 
-`v0.2.0` adds four one-click demos: particle specimen, vortex handoff, ghost overlay, and slow dissolve on a light background. The reference keeps product data outside the renderer.
+`v0.3.0` adds adjustable glow, four color palettes, shareable glow/color presets, and a README demo GIF. Earlier releases added four one-click visual demos. Product data stays outside the renderer.
 
 ## License
 
