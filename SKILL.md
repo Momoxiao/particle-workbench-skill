@@ -27,6 +27,8 @@ Use this skill when a project needs a real calibration surface for 3D garments o
 ## Required behavior
 
 - Modes: PBR, particles, dissolve, and overlay.
+- Add a small set of one-click demo presets that change the relevant controls together (for example particle specimen, vortex handoff, ghost overlay, and slow light-background dissolve). Each preset should explain its visual intent and remain usable on mobile.
+- User control changes must take precedence over matching URL presets; clear the specific URL override when the user edits that setting so controls never appear locked.
 - Deterministic sampling: keep a fixed seed so a model does not reshuffle between renders.
 - Transition controls: particle count, point size, opacity, swirl, radius, duration, auto-rotation, auto-loop, and dark/light background.
 - Timeline scrubbing must bind the transition without starting an animation loop and must support resume.

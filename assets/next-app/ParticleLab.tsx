@@ -52,6 +52,38 @@ const MOBILE_BREAKPOINT = 900;
 
 const MODE_LABEL: Record<ParticleLabMode, string> = { pbr: "PBR", particles: "粒子", dissolve: "形变", overlay: "叠加" };
 
+const DEMO_PRESETS: Array<{
+  id: string;
+  title: string;
+  detail: string;
+  settings: ParticleLabSettings;
+}> = [
+  {
+    id: "silhouette",
+    title: "粒子标本",
+    detail: "看表面采样与纹理色",
+    settings: { ...DEFAULTS, mode: "particles", count: 30000, size: 0.9, opacity: 1, autoRotate: true, autoLoop: false, background: "dark" },
+  },
+  {
+    id: "vortex",
+    title: "旋涡交接",
+    detail: "加大旋转幅度，连续换章",
+    settings: { ...DEFAULTS, mode: "dissolve", count: 30000, size: 1, opacity: 1, swirl: 5.6, radius: 1.8, duration: 3200, autoRotate: false, autoLoop: true, background: "dark" },
+  },
+  {
+    id: "ghost",
+    title: "重影叠层",
+    detail: "同时查看网格与粒子轮廓",
+    settings: { ...DEFAULTS, mode: "overlay", count: 24000, size: 0.8, opacity: 0.68, autoRotate: true, autoLoop: false, background: "dark" },
+  },
+  {
+    id: "slow",
+    title: "浅底慢溶",
+    detail: "浅色背景，放慢观察轨迹",
+    settings: { ...DEFAULTS, mode: "dissolve", count: 30000, size: 1.15, opacity: 0.9, swirl: 1.1, radius: 1, duration: 4000, autoRotate: false, autoLoop: true, background: "light" },
+  },
+];
+
 const EMPTY_OVERRIDES: Partial<ParticleLabSettings> = {};
 let urlOverridesCache: { search: string; value: Partial<ParticleLabSettings> } | null = null;
 /** 读 ?mode=&count=&bg=；非法值忽略。按 search 串缓存，保证同 URL 下引用稳定。 */
@@ -76,7 +108,27 @@ function subscribeUrl(onStoreChange: () => void) {
     onStoreChange();
   };
   window.addEventListener("popstate", onPop);
-  return () => window.removeEventListener("popstate", onPop);
+  window.addEventListener("particle-lab-url-change", onPop);
+  return () => {
+    window.removeEventListener("popstate", onPop);
+    window.removeEventListener("particle-lab-url-change", onPop);
+  };
+}
+
+function clearUrlOverrides(keys: string[]) {
+  const url = new URL(window.location.href);
+  let changed = false;
+  for (const key of keys) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  window.history.replaceState(window.history.state, "", nextUrl);
+  urlOverridesCache = null;
+  window.dispatchEvent(new Event("particle-lab-url-change"));
 }
 
 /**
@@ -173,6 +225,7 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
   const [paused, setPaused] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
   const settingsRef = useRef(effectiveSettings);
   const statusRef = useRef<"loading" | "ready" | "error">("loading");
   useEffect(() => { statusRef.current = status; }, [status]);
@@ -620,7 +673,19 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  const update = useCallback(<K extends keyof ParticleLabSettings>(k: K, v: ParticleLabSettings[K]) => setSettings((p) => ({ ...p, [k]: v })), []);
+  const update = useCallback(<K extends keyof ParticleLabSettings>(k: K, v: ParticleLabSettings[K]) => {
+    const queryKey = k === "mode" ? "mode" : k === "count" ? "count" : k === "background" ? "bg" : null;
+    if (queryKey) clearUrlOverrides([queryKey]);
+    setActivePreset(null);
+    setSettings((p) => ({ ...p, [k]: v }));
+  }, []);
+  const applyPreset = useCallback((preset: (typeof DEMO_PRESETS)[number]) => {
+    clearUrlOverrides(["mode", "count", "bg"]);
+    setSettings((current) => ({ ...current, ...preset.settings }));
+    setActivePreset(preset.id);
+    setScrubP(0);
+    setPaused(false);
+  }, []);
   const bg = effectiveSettings.background === "dark" ? "#151312" : "#efe9df";
   const fg = effectiveSettings.background === "dark" ? "#f1e9dc" : "#2a241f";
   const muted = effectiveSettings.background === "dark" ? "#9a8f80" : "#7a6f63";
@@ -657,6 +722,38 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
       )}
       {!isMobile || panelOpen ? (
         <>
+          <Section title="演示效果" muted={muted}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 8 }}>
+              {DEMO_PRESETS.map((preset) => {
+                const selected = activePreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => applyPreset(preset)}
+                    style={{
+                      display: "grid", gridTemplateColumns: "42px minmax(0, 1fr)", alignItems: "center", gap: 9,
+                      minHeight: 62, padding: "8px 9px", textAlign: "left", color: fg,
+                      background: selected ? (effectiveSettings.background === "dark" ? "rgba(207,158,98,0.14)" : "rgba(139,93,44,0.10)") : "transparent",
+                      border: `1px solid ${selected ? accent : line}`, borderRadius: 8, cursor: "pointer", font: "inherit",
+                    }}
+                  >
+                    <PresetGlyph id={preset.id} />
+                    <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <span style={{ fontSize: 11, fontWeight: 650 }}>{preset.title}</span>
+                      <span style={{ fontSize: 9, lineHeight: 1.35, color: muted }}>{preset.detail}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {DEMO_PRESETS.find((preset) => preset.id === activePreset)?.settings.autoLoop && (
+              <div style={{ marginTop: 8, color: muted, fontSize: 10, lineHeight: 1.5 }}>
+                演示会在下一章预热完成后自动开始。关闭「自动循环换章」即可手动播放或拖动时间轴。
+              </div>
+            )}
+          </Section>
           <Section title="模式" muted={muted}>
             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
               {(["pbr", "particles", "dissolve", "overlay"] as ParticleLabMode[]).map((m) => (
@@ -761,6 +858,22 @@ export function ParticleLab({ chapters, initialIndex = 0, initialSettings }: Par
 
 function btn(line: string, fg: string): CSSProperties {
   return { border: `1px solid ${line}`, color: fg, background: "transparent", padding: "8px 14px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 12 };
+}
+function PresetGlyph({ id }: { id: string }) {
+  const dots: Record<string, Array<[number, number, number]>> = {
+    silhouette: [[7,8,1.3],[12,6,1.2],[18,8,1.4],[10,13,1.4],[16,14,1.2],[22,13,1.5],[8,19,1.2],[14,21,1.5],[21,20,1.2],[11,26,1.3],[17,28,1.4],[24,26,1.2],[14,33,1.1],[20,34,1.3]],
+    vortex: [[5,20,1.2],[10,12,1.4],[17,8,1.3],[25,10,1.5],[31,16,1.2],[29,24,1.4],[22,29,1.2],[14,27,1.5],[9,21,1.2],[16,17,1.1],[22,18,1.5],[19,23,1.2],[36,8,1.1],[36,31,1.1]],
+    ghost: [[8,9,1.2],[14,8,1.2],[20,10,1.2],[25,15,1.2],[27,22,1.2],[23,28,1.2],[17,31,1.2],[11,28,1.2],[7,22,1.2],[13,15,1.2],[19,17,1.2],[22,22,1.2],[17,25,1.2],[33,12,1.1],[35,28,1.1]],
+    slow: [[7,9,1.2],[13,6,1.3],[19,9,1.2],[24,14,1.3],[27,20,1.2],[23,27,1.3],[17,31,1.2],[11,28,1.3],[7,21,1.2],[13,15,1.2],[19,16,1.3],[21,22,1.2],[16,25,1.3],[32,9,1.1],[36,31,1.1]],
+  };
+  const color = id === "slow" ? "#9e7449" : "#d5a86e";
+  return (
+    <svg aria-hidden="true" viewBox="0 0 42 40" width="42" height="40" style={{ display: "block", borderRadius: 5, background: "rgba(127,105,80,0.10)" }}>
+      {dots[id].map(([cx, cy, r], index) => <circle key={index} cx={cx} cy={cy} r={r} fill={color} opacity={id === "ghost" && index % 2 === 0 ? 0.44 : 0.88} />)}
+      {id === "vortex" && <path d="M6 21c3-13 23-19 29-7 6 12-12 22-22 13" fill="none" stroke={color} strokeWidth=".7" opacity=".46" />}
+      {id === "slow" && <path d="M4 36h34" stroke={color} strokeWidth=".7" opacity=".36" />}
+    </svg>
+  );
 }
 function label(muted: string): CSSProperties {
   return { fontSize: 11, color: muted, letterSpacing: 1 };

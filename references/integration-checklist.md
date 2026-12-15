@@ -15,6 +15,7 @@
 - `pnpm build` passes.
 - Desktop: the PBR model fits in frame, the particle silhouette aligns with it, and the next chapter is ready before playback.
 - Mobile: the bottom panel opens without covering the timeline permanently; the canvas remains usable at narrow widths.
+- Demo presets: particle specimen, vortex handoff, ghost overlay, and slow light-background dissolve apply their settings and show the intended mode.
 - Scrub: 0%, 25%, 50%, 75%, and 100% produce stable poses; resume completes the handoff.
 - Reload: URL presets apply after hydration without a server/client mismatch.
 - Failure: a missing GLB reports an error instead of leaving a silent black canvas.

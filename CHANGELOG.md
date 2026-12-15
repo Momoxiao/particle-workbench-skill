@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- Four one-click demo presets for particle specimen, vortex handoff, ghost overlay, and slow dissolve on a light background.
+- Compact particle glyphs and short descriptions make each visual preset easy to scan.
+
+### Fixed
+
+- Manual edits now clear matching URL overrides so mode, count, and background controls respond when a shared preset URL is open.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
